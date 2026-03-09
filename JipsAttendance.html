@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JIPS Attendance System</title>
+    <style>
+        /* ---- COLORS & LAYOUT ---- */
+        body, html {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            height: 100%;
+            overflow: hidden;
+        }
+        video#bgVideo {
+            position: fixed;
+            right: 0;
+            bottom: 0;
+            min-width: 100%;
+            min-height: 100%;
+            z-index: -1;
+            object-fit: cover;
+            filter: brightness(0.6);
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            background: rgba(0, 45, 91, 0.85); /* dark blue */
+            color: silver;
+        }
+        header img {
+            height: 60px;
+            margin-right: 15px;
+        }
+        h1 {
+            font-size: 1.8em;
+        }
+        main {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: calc(100% - 100px);
+        }
+        form {
+            background: rgba(255, 255, 255, 0.85);
+            padding: 25px;
+            border-radius: 12px;
+            width: 350px;
+        }
+        form label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+        form input, form select {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+        form button {
+            margin-top: 20px;
+            padding: 10px;
+            width: 100%;
+            border: none;
+            border-radius: 6px;
+            background-color: #002d5b; /* JIPS blue */
+            color: silver;
+            font-size: 1em;
+            cursor: pointer;
+        }
+        form button:hover {
+            background-color: #004080;
+        }
+        /* Admin Section */
+        #adminSection {
+            display: none;
+            position: fixed;
+            top: 0;
+            left:0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            overflow-y: auto;
+            color: silver;
+            padding: 20px;
+        }
+        #adminSection table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        #adminSection th, #adminSection td {
+            border: 1px solid silver;
+            padding: 8px;
+            text-align: center;
+        }
+        #adminSection th {
+            background-color: #002d5b;
+        }
+        #adminSection button {
+            background-color: #004080;
+            color: silver;
+            margin: 2px;
+            padding: 5px 8px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <video autoplay muted loop id="bgVideo">
+        <source src="jips.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+    </video>
+    <header>
+        <img src="integeriti.png" alt="JIPS Logo">
+        <h1>JIPS Attendance System</h1>
+    </header>
+    <main>
+        <form id="attendanceForm">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" required>
+
+            <label for="nokp">No KP</label>
+            <input type="text" id="nokp" required>
+
+            <label for="category">Category</label>
+            <select id="category" required>
+                <option value="">--Select--</option>
+                <option value="Anggota">Anggota</option>
+                <option value="Awam">Awam</option>
+                <option value="Pegawai JIPS">Pegawai JIPS</option>
+            </select>
+
+            <label for="date">Date</label>
+            <input type="text" id="date" readonly>
+
+            <button type="submit">Submit Attendance</button>
+        </form>
+    </main>
+
+    <!-- Admin Section -->
+    <div id="adminSection">
+        <h2>Admin Attendance Dashboard</h2>
+        <label for="adminPass">Enter Admin Password:</label>
+        <input type="password" id="adminPass" placeholder="Password">
+        <button onclick="loginAdmin()">Login</button>
+        <div id="recordsDiv"></div>
+    </div>
+
+    <script>
+        // Auto-fill current date
+        const dateInput = document.getElementById('date');
+        const today = new Date();
+        dateInput.value = today.toLocaleDateString();
+
+        // Store attendance in localStorage
+        const form = document.getElementById('attendanceForm');
+        form.addEventListener('submit', function(e){
+            e.preventDefault();
+            const name = document.getElementById('name').value;
+            const nokp = document.getElementById('nokp').value;
+            const category = document.getElementById('category').value;
+            const date = document.getElementById('date').value;
+
+            if(!name || !nokp || !category) return alert("Please fill all fields");
+
+            let records = JSON.parse(localStorage.getItem('attendanceRecords') || '[]');
+
+            // Check if already submitted today
+            let existingIndex = records.findIndex(r => r.nokp === nokp && r.date === date);
+            if(existingIndex >=0){
+                if(confirm("Record exists today. Update it?")){
+                    records[existingIndex] = {name, nokp, category, date};
+                } else {
+                    return;
+                }
+            } else {
+                records.push({name, nokp, category, date});
+            }
+
+            localStorage.setItem('attendanceRecords', JSON.stringify(records));
+            alert("Attendance submitted!");
+            form.reset();
+            dateInput.value = today.toLocaleDateString();
+        });
+
+        // Admin login
+        function loginAdmin(){
+            const pass = document.getElementById('adminPass').value;
+            if(pass === "admin123"){
+                displayRecords();
+            } else {
+                alert("Wrong password");
+            }
+        }
+
+        function displayRecords(){
+            const recordsDiv = document.getElementById('recordsDiv');
+            let records = JSON.parse(localStorage.getItem('attendanceRecords') || '[]');
+            if(records.length===0) {
+                recordsDiv.innerHTML = "<p>No attendance yet.</p>";
+                return;
+            }
+            let table = `<table>
+                            <tr>
+                                <th>Name</th>
+                                <th>No KP</th>
+                                <th>Category</th>
+                                <th>Date</th>
+                                <th>Action</th>
+                            </tr>`;
+            records.forEach((r,i) => {
+                table += `<tr>
+                            <td><input value="${r.name}" id="name${i}"></td>
+                            <td><input value="${r.nokp}" id="nokp${i}"></td>
+                            <td>
+                                <select id="cat${i}">
+                                    <option ${r.category==='Anggota'?'selected':''}>Anggota</option>
+                                    <option ${r.category==='Awam'?'selected':''}>Awam</option>
+                                    <option ${r.category==='Pegawai JIPS'?'selected':''}>Pegawai JIPS</option>
+                                </select>
+                            </td>
+                            <td>${r.date}</td>
+                            <td><button onclick="updateRecord(${i})">Update</button> <button onclick="deleteRecord(${i})">Delete</button></td>
+                          </tr>`;
+            });
+            table += "</table>";
+            recordsDiv.innerHTML = table;
+        }
+
+        function updateRecord(index){
+            let records = JSON.parse(localStorage.getItem('attendanceRecords') || '[]');
+            records[index].name = document.getElementById('name'+index).value;
+            records[index].nokp = document.getElementById('nokp'+index).value;
+            records[index].category = document.getElementById('cat'+index).value;
+            localStorage.setItem('attendanceRecords', JSON.stringify(records));
+            alert("Record updated!");
+            displayRecords();
+        }
+
+        function deleteRecord(index){
+            let records = JSON.parse(localStorage.getItem('attendanceRecords') || '[]');
+            if(confirm("Delete this record?")){
+                records.splice(index,1);
+                localStorage.setItem('attendanceRecords', JSON.stringify(records));
+                displayRecords();
+            }
+        }
+
+        // Optional: show admin section
+        document.addEventListener('keydown', function(e){
+            if(e.ctrlKey && e.key === 'a'){ // Ctrl+A to open admin
+                document.getElementById('adminSection').style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
